@@ -21,3 +21,10 @@ coverage.xml
 # images and temporary json outputs
 server/media/uploaded_receipt_images/*
 out.json
+
+# ganglia / code graph generated data
+.gng/
+
+# AI/agent tooling — machine-local only, not shared config
+.mcp.json
+.claude/settings.local.json*

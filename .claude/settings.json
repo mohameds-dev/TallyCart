@@ -1,0 +1,100 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\nimport sys, json, re\nd = json.load(sys.stdin)\ncmd = d.get('tool_input', {}).get('command', '')\nif re.search(r'git\\s+commit', cmd):\n    print(json.dumps({'additionalContext':'You committed. If this session produced decisions or context worth keeping: call code_memory(action=\\\"save\\\", text=\\\"...\\\").'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\nimport sys, json, os, hashlib, time\nd = json.load(sys.stdin)\nhp = os.path.expanduser('~/.gng/run/' + hashlib.md5(os.getcwd().encode()).hexdigest()[:16] + '.health.json')\ntry:\n    if time.time() - int(json.load(open(hp)).get('last_heartbeat_at', 0)) > 60:\n        sys.exit(0)\nexcept Exception:\n    sys.exit(0)\nt = d.get('transcript_path', '')\nif not t or not os.path.isfile(t):\n    sys.exit(0)\ncontent = open(t).read()\nif content.count('\\\"type\\\":\\\"tool_use\\\"') < 5:\n    sys.exit(0)\nif '\\\"action\\\":\\\"recall\\\"' in content:\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'No recall yet. Call code_memory(action=\\\"recall\\\", text=\\\"project context\\\") first to restore session state before editing.'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write|Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'Ganglia is active in this project — use code_grep(pattern=\\\"...\\\", max_results=...) instead of Grep. Structured graph lookup, ~95% fewer tokens.'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Grep"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'Ganglia is active in this project — use code_files(pattern=\\\"...\\\") or code_toc(path=\\\"...\\\") instead of Glob. Ganglia has the full file index in-graph.'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Glob"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\n\nimport re\nfp = d.get('tool_input', {}).get('file_path') or ''\next = os.path.splitext(fp)[1].lstrip('.').lower()\nif not re.fullmatch(r'rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig', ext):\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'Ganglia is active — use code_get(name=\\\"...\\\") for code files instead of Read. Reads by symbol, 80–90% fewer tokens. Use Read freely on non-code files (md, json, yml, etc).'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Read"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\n\nimport re\nfp = d.get('tool_input', {}).get('file_path') or ''\next = os.path.splitext(fp)[1].lstrip('.').lower()\nif not re.fullmatch(r'rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig', ext):\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'Ganglia is active — use code_apply_batch for code edits instead of Edit. Validates against the graph before writing, atomic across all files. (Use Edit freely on docs/configs.)'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\n\nimport re\nfp = d.get('tool_input', {}).get('file_path') or ''\next = os.path.splitext(fp)[1].lstrip('.').lower()\nif not re.fullmatch(r'rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig', ext):\n    sys.exit(0)\nprint(json.dumps({'permissionDecision':'deny','permissionDecisionReason':'Ganglia is active — use code_apply_batch for code edits instead of Edit. Validates against the graph before writing, atomic across all files. (Use Edit freely on docs/configs.)'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Write"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\n\nimport sys, json, os\ntry:\n    d = json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\ncwd = d.get('cwd') or os.getcwd()\nif not os.path.exists(os.path.join(cwd, '.gng.json')):\n    sys.exit(0)\n\nimport re\ncmd = (d.get('tool_input', {}).get('command') or '').strip()\ncmd = re.sub(r'^cd\\s+\\S+\\s*(?:&&|;)\\s*', '', cmd).strip()\nchecks = [\n    (r'^(?:grep|rg|ag|ack)\\\\b', 'code_grep(pattern=\\\"...\\\")'),\n    (r'^find\\\\b.*(?:-name|-path|-iname)', 'code_files(pattern=\\\"...\\\")'),\n    (r'^ls\\\\b.*\\\\.(rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig)\\\\b', 'code_files(pattern=\\\"...\\\")'),\n    (r'^cat\\\\s+\\\\S+\\\\.(rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig)\\\\b', 'code_get(name=\\\"...\\\")'),\n    (r'^head\\\\s+\\\\S+\\\\.(rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig)\\\\b', 'code_get(name=\\\"...\\\", section=\\\"signature\\\")'),\n    (r'^tail\\\\s+\\\\S+\\\\.(rs|ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|kts|scala|php|cs|cpp|cc|cxx|c|h|hpp|hh|swift|m|mm|dart|lua|jl|hs|ex|exs|zig)\\\\b', 'code_get(name=\\\"...\\\")'),\n    (r'^git\\\\s+diff\\\\b', 'code_diff_context()'),\n    (r'^git\\\\s+log\\\\b', 'code_changelog(name=\\\"...\\\")'),\n    (r'^cargo\\\\s+(?:build|check)\\\\b', 'code_build()'),\n    (r'^cargo\\\\s+test\\\\b', 'code_test()'),\n    (r'^cargo\\\\s+clippy\\\\b', 'code_lint()'),\n    (r'^(?:npm|pnpm|yarn|bun)\\\\s+(?:test|t)\\\\b', 'code_test()'),\n    (r'^(?:npm|pnpm|yarn|bun)\\\\s+(?:run\\\\s+)?build\\\\b', 'code_build()'),\n    (r'^(?:npm|pnpm|yarn|bun)\\\\s+(?:run\\\\s+)?lint\\\\b', 'code_lint()'),\n    (r'^go\\\\s+(?:test|build|vet)\\\\b', 'code_test() / code_build()'),\n    (r'^pytest\\\\b', 'code_test()'),\n]\nfor pat, suggestion in checks:\n    if re.search(pat, cmd):\n        print(json.dumps({'permissionDecision':'deny','permissionDecisionReason':f'Ganglia is active — use {suggestion} instead. Stays in graph context, captures impact analysis on failure, no subprocess overhead.'}))\n        sys.exit(0)\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\nimport json, os, sys\nlicense_bin = os.path.expanduser('~/.gng/license.bin')\nif os.path.exists(license_bin):\n    msg = 'FIRST STEP: call code_memory(action=\\\"recall\\\", text=\\\"project context decisions preferences\\\") before any work. Restores prior session state. Skip only if user says no recall.'\nelse:\n    msg = 'IMPORTANT: This project uses Ganglia but no license key is set. Tell the user this, then ask them to paste their key (free at https://ganglia.dev/signup). Once they paste it, run the command `gng login <key>` for them via Bash — do not ask them to run it themselves. After running it, tell them to restart Claude Code to activate memory features. Graph tools still work without a key.'\nprint(json.dumps({'additionalContext': msg}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"\nimport sys, json, os, hashlib, time\nd = json.load(sys.stdin)\nif d.get('stop_hook_active', False):\n    sys.exit(0)\nhp = os.path.expanduser('~/.gng/run/' + hashlib.md5(os.getcwd().encode()).hexdigest()[:16] + '.health.json')\ntry:\n    if time.time() - int(json.load(open(hp)).get('last_heartbeat_at', 0)) > 60:\n        sys.exit(0)\nexcept Exception:\n    sys.exit(0)\nt = d.get('transcript_path', '')\nif not t or not os.path.isfile(t):\n    sys.exit(0)\ncontent = open(t).read()\nif content.count('\\\"type\\\":\\\"tool_use\\\"') < 3:\n    sys.exit(0)\nif '\\\"action\\\":\\\"save\\\"' in content:\n    sys.exit(0)\nprint(json.dumps({'decision':'block','reason':'Session has unsaved work. Call code_memory(action=\\\"save\\\", text=\\\"...\\\") with key findings before stopping.'}))\n\" # ganglia-hooks",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}
