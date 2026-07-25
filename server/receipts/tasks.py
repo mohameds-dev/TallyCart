@@ -1,7 +1,15 @@
+import logging
+
 from celery import shared_task
+
+from logic.llm.factory import get_llm_client
+from logic.ocr.factory import get_ocr_engine
+from logic.receipt_parsing.pipeline import process_receipt
+
 from .models import ReceiptScan
-from .parsers.ocr_service import scan_image_text
-from .llm.client import parse_ocr_text_with_llm, revise_parsed_receipt_with_llm
+
+logger = logging.getLogger(__name__)
+
 
 @shared_task
 def process_receipt_task(scan_id):
@@ -9,12 +17,13 @@ def process_receipt_task(scan_id):
     scan.status = 'processing'
     scan.save()
     try:
-        scan.ocr_text = scan_image_text(scan.image.path) 
-        parsed_receipt = parse_ocr_text_with_llm(scan.ocr_text)
-        scan.receipt_data = revise_parsed_receipt_with_llm(scan.ocr_text, parsed_receipt)
+        result = process_receipt(scan.image.path, get_ocr_engine(), get_llm_client())
+        scan.ocr_text = result.ocr_text
+        scan.receipt_data = result.receipt_data
         scan.status = 'completed'
-    except Exception as e:
-        print(f"Error processing receipt: {e}")
+    except Exception:
+        logger.exception("Error processing receipt scan_id=%s", scan_id)
         scan.status = 'failed'
+        raise
     finally:
         scan.save()

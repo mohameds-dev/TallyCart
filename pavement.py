@@ -69,8 +69,9 @@ def check():
 
 @task
 def test():
-    """Run the test suite."""
+    """Run the Django test suite and the logic/ pytest suite."""
     _manage("test")
+    sh("pytest logic/", cwd=ROOT)
 
 
 @task

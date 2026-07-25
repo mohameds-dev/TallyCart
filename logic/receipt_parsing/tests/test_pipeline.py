@@ -1,0 +1,78 @@
+from unittest.mock import MagicMock
+
+from logic.receipt_parsing.pipeline import ParsedReceipt, parse_receipt, process_receipt, revise_receipt
+
+
+def test_parse_receipt_takes_ocr_text_and_an_llm_client_and_returns_the_llm_response():
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{"store_name": "SuperMart"}'
+
+    result = parse_receipt('some ocr text', llm_client)
+
+    assert result == '{"store_name": "SuperMart"}'
+
+
+def test_parse_receipt_takes_ocr_text_and_calls_generate_with_a_prompt_containing_it():
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{}'
+
+    parse_receipt('some ocr text', llm_client)
+
+    prompt_used = llm_client.generate.call_args[0][0]
+    assert 'some ocr text' in prompt_used
+
+
+def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_returns_the_llm_response():
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{"store_name": "SuperMart", "errors": []}'
+
+    result = revise_receipt('some ocr text', '{"store_name": "SuperMart"}', llm_client)
+
+    assert result == '{"store_name": "SuperMart", "errors": []}'
+
+
+def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_calls_generate_with_a_prompt_containing_both():
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{}'
+
+    revise_receipt('original ocr text', '{"store_name": "SuperMart"}', llm_client)
+
+    prompt_used = llm_client.generate.call_args[0][0]
+    assert 'original ocr text' in prompt_used
+    assert '{"store_name": "SuperMart"}' in prompt_used
+
+
+def test_process_receipt_takes_an_image_path_ocr_engine_and_llm_client_and_returns_a_parsed_receipt():
+    ocr_engine = MagicMock()
+    ocr_engine.extract_text.return_value = 'raw ocr text'
+    llm_client = MagicMock()
+    llm_client.generate.side_effect = ['{"store_name": "SuperMart"}', '{"store_name": "SuperMart", "errors": []}']
+
+    result = process_receipt('receipt.jpg', ocr_engine, llm_client)
+
+    assert result == ParsedReceipt(
+        ocr_text='raw ocr text',
+        receipt_data='{"store_name": "SuperMart", "errors": []}',
+    )
+
+
+def test_process_receipt_takes_an_image_path_and_calls_extract_text_with_it():
+    ocr_engine = MagicMock()
+    ocr_engine.extract_text.return_value = 'raw ocr text'
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{}'
+
+    process_receipt('receipt.jpg', ocr_engine, llm_client)
+
+    ocr_engine.extract_text.assert_called_once_with('receipt.jpg')
+
+
+def test_process_receipt_takes_ocr_and_llm_mocks_and_calls_generate_twice_for_parse_then_revise():
+    ocr_engine = MagicMock()
+    ocr_engine.extract_text.return_value = 'raw ocr text'
+    llm_client = MagicMock()
+    llm_client.generate.return_value = '{}'
+
+    process_receipt('receipt.jpg', ocr_engine, llm_client)
+
+    assert llm_client.generate.call_count == 2

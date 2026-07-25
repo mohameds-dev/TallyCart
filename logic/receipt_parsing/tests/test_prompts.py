@@ -1,0 +1,20 @@
+from logic.receipt_parsing.prompts import (
+    create_prompt_to_parse_ocr_text,
+    create_prompt_to_revise_scanned_receipt,
+)
+
+
+def test_create_prompt_to_parse_ocr_text_takes_ocr_text_and_appends_it_to_the_prompt():
+    result = create_prompt_to_parse_ocr_text('SuperMart\n$9.99')
+    assert result.endswith('SuperMart\n$9.99')
+
+
+def test_create_prompt_to_parse_ocr_text_takes_ocr_text_and_returns_a_string():
+    result = create_prompt_to_parse_ocr_text('some ocr text')
+    assert isinstance(result, str)
+
+
+def test_create_prompt_to_revise_scanned_receipt_takes_ocr_text_and_parsed_data_and_includes_both():
+    result = create_prompt_to_revise_scanned_receipt('original ocr text', '{"store_name": "SuperMart"}')
+    assert 'original ocr text' in result
+    assert '{"store_name": "SuperMart"}' in result

@@ -2,6 +2,7 @@ from django.test import TestCase
 from products.serializers import CSVRowSerializer
 from rest_framework import serializers
 from products.models import Product, Shop, PriceSnapshot
+from unittest.mock import patch
 
 class CSVRowSerializerTest(TestCase):
     def setUp(self):
@@ -142,3 +143,11 @@ class CSVRowSerializerTest(TestCase):
         price_snapshot = PriceSnapshot.objects.get(product=Product.objects.get(name=self.valid_row['product_name']))
 
         self.assertEqual(price_snapshot.source, 'CSV input')
+
+    def test_serializer_takes_a_valid_row_that_fails_mid_create_and_rolls_back_the_product_and_shop(self):
+        with patch('products.serializers.PriceSnapshot.objects.get_or_create', side_effect=Exception('DB failure')):
+            with self.assertRaises(Exception):
+                self.serialize_and_save(self.valid_row)
+
+        self.assertEqual(Product.objects.count(), 0)
+        self.assertEqual(Shop.objects.count(), 0)

@@ -1,7 +1,9 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import Product, Tag, PriceSnapshot
 from shops.models import Shop
-from .utils import format_date, convert_price_to_float, validate_unit
+from logic.catalog_pricing.csv_row import InvalidPriceRow, normalize_price_row
+from logic.catalog_pricing.normalization import convert_price_to_float
 
 class CSVRowSerializer(serializers.Serializer):
     store_product_id = serializers.CharField(required=False, allow_blank=True)
@@ -20,35 +22,35 @@ class CSVRowSerializer(serializers.Serializer):
 
 
     def create(self, validated_data):
-        product, _ = Product.objects.get_or_create(name=validated_data['product_name'])
-        tags = self._create_tags(validated_data)
-        product.tags.set(tags)
-        product.save()
-        
-        shop, _ = Shop.objects.get_or_create(name=validated_data['store_name'], address=validated_data['store_location'])
-        
-        PriceSnapshot.objects.get_or_create(
-            product=product,
-            shop=shop,
-            date=format_date(validated_data['date']),
-            unit=validated_data['unit'],
-            unit_price=convert_price_to_float(validated_data['unit_price']),
-            store_product_id=validated_data['store_product_id'],
-            currency=validated_data.get('currency', 'USD'),
-            source=validated_data.get('source', 'manual input')
-        )
+        normalized = normalize_price_row(validated_data)
+
+        with transaction.atomic():
+            product, _ = Product.objects.get_or_create(name=normalized.product_name)
+            tags = [Tag.objects.get_or_create(name=tag_name)[0] for tag_name in normalized.tags]
+            product.tags.set(tags)
+            product.save()
+
+            shop, _ = Shop.objects.get_or_create(name=normalized.store_name, address=normalized.store_location)
+
+            PriceSnapshot.objects.get_or_create(
+                product=product,
+                shop=shop,
+                date=normalized.date,
+                unit=normalized.unit,
+                unit_price=normalized.unit_price,
+                store_product_id=normalized.store_product_id,
+                currency=normalized.currency,
+                source=normalized.source
+            )
 
         return product
-    
-    def validate(self, attrs):
-        try:    
-            validate_unit(attrs['unit'])
-        except ValueError as e:
-            raise serializers.ValidationError(e)
-        return attrs
 
-    def _create_tags(self, validated_data):
-        return [Tag.objects.get_or_create(name=tag_name)[0] for tag_name in validated_data.pop('tags').split(' ')]
+    def validate(self, attrs):
+        try:
+            normalize_price_row(attrs)
+        except InvalidPriceRow as e:
+            raise serializers.ValidationError(str(e))
+        return attrs
 
 class ProductBaseSerializer(serializers.ModelSerializer):
     class Meta:
@@ -64,11 +66,11 @@ class ProductBaseSerializer(serializers.ModelSerializer):
 class ProductListSerializer(ProductBaseSerializer):
     class Meta(ProductBaseSerializer.Meta):
         pass
-    
+
 class ProductDetailSerializer(ProductBaseSerializer):
     class Meta(ProductBaseSerializer.Meta):
         pass
-    
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['price_snapshots'] = PriceSnapshotSerializer(PriceSnapshot.objects.filter(product=instance), many=True).data
@@ -81,7 +83,7 @@ class ShopSerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
 
-class PriceSnapshotSerializer(serializers.ModelSerializer):    
+class PriceSnapshotSerializer(serializers.ModelSerializer):
     class Meta:
         model = PriceSnapshot
         fields = ['id', 'product', 'shop', 'date', 'unit', 'unit_price', 'currency', 'source']
@@ -97,4 +99,4 @@ class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
         fields = ['id', 'name']
-        read_only_fields = ['id'] 
+        read_only_fields = ['id']

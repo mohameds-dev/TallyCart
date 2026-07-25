@@ -3,16 +3,16 @@ def create_prompt_to_parse_ocr_text(ocr_text):
 SYSTEM:
 You are a receipt parser. Given raw OCR text from a grocery receipt, return only a valid JSON object with:
 
-- "store_name": string  
-- "store_address": string  
-- "receipt_datetime": string in format YYYY-MM-DD HH:MM  
+- "store_name": string
+- "store_address": string
+- "receipt_datetime": string in format YYYY-MM-DD HH:MM
 - "items": list of objects with:
   - "item": name (include descriptors like “skinless” or “90/10”)
   - "quantity": float
   - "unit": string (must be one of "lb", "ea", "oz")
   - "unit_price": float (must match the unit)
   - "price": float
-  
+
 
 Output only the JSON. No explanations. If you encounter any errors, add them to the "errors" list.
 
@@ -21,7 +21,7 @@ Example OCR text:
 SuperMart
 123 MAIN ST, CITY
 2024-12-01 14:22
-Beef Ground 
+Beef Ground
 90/10
 $9.99
 1.50 Ib
