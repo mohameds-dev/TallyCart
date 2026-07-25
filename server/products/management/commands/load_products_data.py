@@ -18,16 +18,15 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         csv_path = options['csv_file']
-        
+
         if csv_path is None:
             self.stdout.write('Downloading default CSV...')
-        
+
         file_path = resolve_csv_path(csv_path)
         self._load_csv(file_path)
         self._print_summary()
 
     def _load_csv(self, file_path):
-        """Load and process CSV file."""
         with open(file_path, 'r') as file:
             reader = csv.DictReader(file)
             for row_index, row_data in enumerate(reader, start=2):
@@ -38,14 +37,12 @@ class Command(BaseCommand):
                     self.stderr.write(f'Skipped row {row_index}: {e}')
 
     def process_row(self, row):
-        """Process a single CSV row."""
         row['source'] = 'CSV input'
         serializer = CSVRowSerializer(data=row)
         serializer.is_valid(raise_exception=True)
         serializer.save()
 
     def _print_summary(self):
-        """Print summary of loaded data."""
         self.stdout.write('Done! Here are the counts of the records in the db:')
         from products.models import Product, PriceSnapshot, Shop, Tag
         self.stdout.write(f'Products: {Product.objects.count()}')

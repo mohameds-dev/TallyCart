@@ -1,6 +1,7 @@
 {
   "include": [
-    "server"
+    "server",
+    "logic"
   ],
   "exclude": [
     "**/__pycache__",
@@ -9,7 +10,6 @@
   "reportMissingImports": false,
   "reportMissingTypeStubs": false,
   "pythonVersion": "3.12",
-  "typeCheckingMode": "off",
-  "stubPath": "typings"
+  "typeCheckingMode": "off"
 }
 

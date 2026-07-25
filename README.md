@@ -3,17 +3,36 @@
 This is a project for tracking products pricing and help create an optimized shopping cart to make grocery shopping easier and more cost efficient.
 View the project's kanban board [here](https://github.com/users/mohameds-dev/projects/3).
 
-### Features under development
+### Implemented
 
 - Adding products and shops
 - Price tracking
 - Product search
+- Scanning and reading receipts (OCR + LLM parsing pipeline)
+
+### Features under development
+
 - Shopping cart creation & optimization
 
-### Future features:
+### Future features
 
-- Scanning and reading receipts
 - Integration with 3rd party API
+
+## Project Structure
+
+- `server/` — the Django project (models, views, serializers, URLs). Kept thin: it reads from and writes to the database, and translates between the DB and business logic.
+- `logic/` — plain Python business logic with no Django dependency: `ocr`, `llm`, `receipt_parsing`, `catalog_pricing`. Each has its own `tests/` directory and, where a tool is swappable (OCR engine, LLM provider), a small interface + factory selected by an env var (`OCR_ENGINE`, `LLM_PROVIDER`).
+
+## Local Development (without Docker)
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.11.
+
+```bash
+uv run paver setup       # uv sync + migrate
+uv run paver runserver   # start the Django dev server
+uv run paver test        # run both the Django suite and the logic/ pytest suite
+uv run paver --help      # list all available tasks
+```
 
 ## Docker Setup
 
