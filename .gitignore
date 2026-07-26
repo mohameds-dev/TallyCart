@@ -21,6 +21,9 @@ coverage.xml
 # images and temporary json outputs
 server/media/uploaded_receipt_images/*
 out.json
+scripts/fixtures/receipt_photos
+scripts/fixtures/debug_output
+
 
 # ganglia / code graph generated data
 .gng/
@@ -28,3 +31,8 @@ out.json
 # AI/agent tooling — machine-local only, not shared config
 .mcp.json
 .claude/settings.local.json*
+scripts/fixtures/llm_pipeline_runs
+scripts/fixtures/ground_truth
+
+# notes
+*notes.md
