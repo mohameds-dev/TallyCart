@@ -1,16 +1,11 @@
-import cv2
+import os
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-def enhance_text(image, block_size=25, c=15):
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    return cv2.adaptiveThreshold(
-        gray, 255,
-        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY,
-        blockSize=block_size,
-        C=c
-    )
+import cv2
+
+from logic.ocr.preprocessing import enhance_text
 
 
 def main(input_path, output_path):

@@ -1,0 +1,2 @@
+class NoTextDetectedError(Exception):
+    pass
