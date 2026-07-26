@@ -202,3 +202,9 @@ Experts: `architect`, `security`, `database`, `api`, `performance`, `testing`, `
 - No comments, except `# TODO` comments.
 - If documentation is absolutely necessary, put it in a README, not inline in code.
 - Naming must be expressive, no 1-letter variable names, no ambiguous function names.
+
+## Git
+
+- Do not commit unless explicitly instructed by the user.
+- When making commits, logically group each set of relevant changes into a commit.
+- Commit messages should be descriptive and concise. A concise title, with a concise list of changes.
