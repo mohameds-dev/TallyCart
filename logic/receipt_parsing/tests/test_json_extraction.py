@@ -17,3 +17,8 @@ def test_parse_json_dict_from_text_takes_sample_text_1_and_returns_dict_with_cor
 def test_parse_json_dict_from_text_takes_sample_text_2_and_returns_dict_with_correct_keys():
     result = parse_json_dict_from_text(SAMPLE_TEXT_2)
     assert list(result.keys()) == ['name', 'age', 'city']
+
+
+def test_parse_json_dict_from_text_takes_unfenced_json_text_and_returns_a_dict():
+    result = parse_json_dict_from_text('{"store_name": "SuperMart"}')
+    assert result == {'store_name': 'SuperMart'}

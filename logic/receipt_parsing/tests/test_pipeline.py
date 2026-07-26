@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+from logic.ocr.errors import NoTextDetectedError
 from logic.receipt_parsing.pipeline import ParsedReceipt, parse_receipt, process_receipt, revise_receipt
 
 
@@ -24,11 +25,11 @@ def test_parse_receipt_takes_ocr_text_and_calls_generate_with_a_prompt_containin
 
 def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_returns_the_llm_response():
     llm_client = MagicMock()
-    llm_client.generate.return_value = '{"store_name": "SuperMart", "errors": []}'
+    llm_client.generate.return_value = '{"store_name": "SuperMart", "errors": ""}'
 
     result = revise_receipt('some ocr text', '{"store_name": "SuperMart"}', llm_client)
 
-    assert result == '{"store_name": "SuperMart", "errors": []}'
+    assert result == '{"store_name": "SuperMart", "errors": ""}'
 
 
 def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_calls_generate_with_a_prompt_containing_both():
@@ -42,17 +43,17 @@ def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_calls_generate_wit
     assert '{"store_name": "SuperMart"}' in prompt_used
 
 
-def test_process_receipt_takes_an_image_path_ocr_engine_and_llm_client_and_returns_a_parsed_receipt():
+def test_process_receipt_takes_an_image_path_ocr_engine_and_llm_client_and_returns_a_parsed_receipt_dict():
     ocr_engine = MagicMock()
     ocr_engine.extract_text.return_value = 'raw ocr text'
     llm_client = MagicMock()
-    llm_client.generate.side_effect = ['{"store_name": "SuperMart"}', '{"store_name": "SuperMart", "errors": []}']
+    llm_client.generate.side_effect = ['{"store_name": "SuperMart"}', '{"store_name": "SuperMart", "errors": ""}']
 
     result = process_receipt('receipt.jpg', ocr_engine, llm_client)
 
     assert result == ParsedReceipt(
         ocr_text='raw ocr text',
-        receipt_data='{"store_name": "SuperMart", "errors": []}',
+        receipt_data={'store_name': 'SuperMart', 'errors': ''},
     )
 
 
@@ -76,3 +77,14 @@ def test_process_receipt_takes_ocr_and_llm_mocks_and_calls_generate_twice_for_pa
     process_receipt('receipt.jpg', ocr_engine, llm_client)
 
     assert llm_client.generate.call_count == 2
+
+
+def test_process_receipt_takes_an_ocr_engine_that_detects_no_text_and_returns_a_no_text_error_without_calling_the_llm():
+    ocr_engine = MagicMock()
+    ocr_engine.extract_text.side_effect = NoTextDetectedError('No text detected in image')
+    llm_client = MagicMock()
+
+    result = process_receipt('receipt.jpg', ocr_engine, llm_client)
+
+    assert result == ParsedReceipt(ocr_text='', receipt_data={'items': [], 'errors': 'No text detected in image'})
+    llm_client.generate.assert_not_called()

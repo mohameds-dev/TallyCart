@@ -1,7 +1,4 @@
-from logic.receipt_parsing.prompts import (
-    create_prompt_to_parse_ocr_text,
-    create_prompt_to_revise_scanned_receipt,
-)
+from logic.receipt_parsing.prompts import create_prompt_to_parse_ocr_text, create_prompt_to_revise_scanned_receipt
 
 
 def test_create_prompt_to_parse_ocr_text_takes_ocr_text_and_appends_it_to_the_prompt():
@@ -18,3 +15,8 @@ def test_create_prompt_to_revise_scanned_receipt_takes_ocr_text_and_parsed_data_
     result = create_prompt_to_revise_scanned_receipt('original ocr text', '{"store_name": "SuperMart"}')
     assert 'original ocr text' in result
     assert '{"store_name": "SuperMart"}' in result
+
+
+def test_create_prompt_to_parse_ocr_text_takes_ocr_text_and_describes_the_errors_field_as_a_string():
+    result = create_prompt_to_parse_ocr_text('ocr text')
+    assert '"errors": string' in result

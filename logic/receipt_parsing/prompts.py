@@ -12,9 +12,9 @@ You are a receipt parser. Given raw OCR text from a grocery receipt, return only
   - "unit": string (must be one of "lb", "ea", "oz")
   - "unit_price": float (must match the unit)
   - "price": float
+- "errors": string describing any gaps, ambiguous, or meaningless parts of the receipt. Empty string if none.
 
-
-Output only the JSON. No explanations. If you encounter any errors, add them to the "errors" list.
+Output only the JSON. No explanations.
 
 Example OCR text:
 
@@ -41,7 +41,7 @@ Expected JSON:
       "price": 9.99
     }
   ],
-  "errors": []
+  "errors": ""
 }
 
 Now parse:
