@@ -48,6 +48,23 @@ Now parse:
 
 """ + ocr_text
 
+def create_prompt_to_fix_malformed_json(ocr_text, malformed_json, error_message):
+    return f"""
+SYSTEM:
+You previously returned a JSON object for a grocery receipt parsing task, but it failed to parse as valid JSON.
+
+JSON parsing error:
+{error_message}
+
+Original OCR text:
+{ocr_text}
+
+Malformed JSON you returned:
+{malformed_json}
+
+Return only a corrected, valid JSON object with the same structure and data. No explanations, no other text.
+"""
+
 def create_prompt_to_revise_scanned_receipt(ocr_text, parsed_data_string):
     return f"""
 SYSTEM:
