@@ -33,6 +33,7 @@ scripts/fixtures/debug_output
 .claude/settings.local.json*
 scripts/fixtures/llm_pipeline_runs
 scripts/fixtures/ground_truth
+logic/llm/.gemini_quota_state.json
 
 # notes
 *notes.md
