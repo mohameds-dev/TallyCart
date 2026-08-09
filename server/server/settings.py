@@ -116,6 +116,24 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = 'core.User'
 
+CLOUDFLARE_ACCESS_TEAM_DOMAIN = os.getenv('CLOUDFLARE_ACCESS_TEAM_DOMAIN', '')
+CLOUDFLARE_ACCESS_AUD = os.getenv('CLOUDFLARE_ACCESS_AUD', '')
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'core.authentication.CloudflareAccessAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+}
+
+CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if os.getenv('CSRF_TRUSTED_ORIGINS') else []
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
 import sys
 if 'test' in sys.argv or 'pytest' in sys.modules:
     CELERY_TASK_ALWAYS_EAGER = True

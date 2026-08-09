@@ -18,6 +18,7 @@ dependencies = [
     "torch==2.7.1",
     "torchvision==0.22.1",
     "ollama>=0.6.2",
+    "PyJWT[crypto]>=2.9,<3",
 ]
 
 [dependency-groups]
