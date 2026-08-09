@@ -1,5 +1,6 @@
 import os
 
+from .claude_code_client import ClaudeCodeClient
 from .client import LLMClient
 from .fallback_client import FallbackLLMClient
 from .gemini_client import GeminiClient
@@ -9,6 +10,7 @@ _PROVIDERS = {
     'gemini': GeminiClient,
     'ollama': OllamaClient,
     'gemini_then_ollama': lambda: FallbackLLMClient(GeminiClient(), OllamaClient()),
+    'claude_code': ClaudeCodeClient,
 }
 
 
