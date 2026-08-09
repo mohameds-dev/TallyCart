@@ -196,6 +196,26 @@ Experts: `architect`, `security`, `database`, `api`, `performance`, `testing`, `
 
 ---
 
+## Backgrounding long-running commands
+
+When kicking off a long-running command (pipeline runs, batch jobs, anything that takes minutes+), pass the actual long-running command straight to the Bash tool with `run_in_background: true`. The harness then tracks that real process and sends an automatic completion notification the moment it exits — no polling needed.
+
+**Do not** wrap it in `nohup cmd &` (or any self-backgrounding) inside a `run_in_background` Bash call. The wrapper shell returns the instant it forks the background job, so the harness marks the task "completed" immediately — while the real process keeps running detached and untracked. You then have no event-driven signal for when it actually finishes.
+
+```
+# Wrong — task reports "completed" in <1s, real work is still running detached
+Bash(command="nohup uv run python long_job.py > out.log 2>&1 &", run_in_background=true)
+
+# Right — harness tracks the real process, notifies on real completion
+Bash(command="uv run python long_job.py > out.log 2>&1", run_in_background=true)
+```
+
+If a command was already launched detached (e.g. via `nohup ... &` in a prior step, or one the user started outside this session), the fix is a separate blocking wait on its actual PID, also run with `run_in_background: true`:
+
+```
+Bash(command="while kill -0 <pid> 2>/dev/null; do sleep 10; done; echo done", run_in_background=true)
+```
+
 ## Code style
 
 - No docstrings.
