@@ -6,4 +6,5 @@ urlpatterns = [
     path('products/', include('products.urls')),
     path('shops/', include('shops.urls')),
     path('receipts/', include('receipts.urls')),
+    path('cart/', include('cart.urls')),
 ]

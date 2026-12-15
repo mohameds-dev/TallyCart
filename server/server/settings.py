@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'shops',
     'receipts',
     'orders',
+    'cart',
 ]
 
 MIDDLEWARE = [
