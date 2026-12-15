@@ -1,161 +1,106 @@
+import asyncio
 import json
-from unittest.mock import MagicMock
+import sys
 
+import cv2
+import numpy as np
 import pytest
 
-from logic.ocr.errors import NoTextDetectedError
+from logic.agent_runner.adapter import ClaudeAgentAdapter
+from logic.agent_runner.runner import AsyncAgentRunner
+from logic.agent_runner.types import AgentRequest
+from logic.receipt_parsing.context import ShopHint
 from logic.receipt_parsing.pipeline import (
-    ParsedReceipt,
-    parse_receipt,
-    parse_receipt_json_with_one_retry,
-    process_receipt,
-    revise_receipt,
+    analyze_receipt,
+    analyze_receipt_batch,
+    analyze_receipt_sync,
 )
 
 
-def test_parse_receipt_takes_ocr_text_and_an_llm_client_and_returns_the_llm_response():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{"store_name": "SuperMart"}'
+class ScriptedReceiptAdapter(ClaudeAgentAdapter):
+    def __init__(self, payload: dict):
+        super().__init__(binary=sys.executable)
+        self._payload = payload
 
-    result = parse_receipt('some ocr text', llm_client)
+    def validate_env(self) -> None:
+        return None
 
-    assert result == '{"store_name": "SuperMart"}'
-
-
-def test_parse_receipt_takes_ocr_text_and_calls_generate_with_a_prompt_containing_it():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{}'
-
-    parse_receipt('some ocr text', llm_client)
-
-    prompt_used = llm_client.generate.call_args[0][0]
-    assert 'some ocr text' in prompt_used
+    def build_command(self, request: AgentRequest) -> list[str]:
+        script = f"import json; print(json.dumps({{'structured_output': {self._payload!r}}}))"
+        return [sys.executable, "-c", script]
 
 
-def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_returns_the_llm_response():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{"store_name": "SuperMart", "errors": ""}'
-
-    result = revise_receipt('some ocr text', '{"store_name": "SuperMart"}', llm_client)
-
-    assert result == '{"store_name": "SuperMart", "errors": ""}'
+def _write_test_receipt(path):
+    img = np.full((60, 60, 3), 255, dtype=np.uint8)
+    img[20:30, 20:30] = 0
+    cv2.imwrite(str(path), img)
 
 
-def test_revise_receipt_takes_ocr_text_and_parsed_receipt_and_calls_generate_with_a_prompt_containing_both():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{}'
+def test_analyze_receipt_runs_runner_and_validates_pydantic_schema(tmp_path):
+    img_path = tmp_path / "receipt.png"
+    _write_test_receipt(img_path)
 
-    revise_receipt('original ocr text', '{"store_name": "SuperMart"}', llm_client)
+    payload = {
+        "store_name": "Aldi",
+        "store_address": "100 Main St",
+        "receipt_datetime": "2025-02-01 12:30",
+        "items": [
+            {
+                "item": "Whole Milk",
+                "quantity": 1.0,
+                "unit": "ea",
+                "unit_price": 3.49,
+                "price": 3.49,
+            }
+        ],
+        "errors": "",
+    }
+    runner = AsyncAgentRunner(adapter=ScriptedReceiptAdapter(payload), max_concurrency=2)
 
-    prompt_used = llm_client.generate.call_args[0][0]
-    assert 'original ocr text' in prompt_used
-    assert '{"store_name": "SuperMart"}' in prompt_used
-
-
-def test_process_receipt_takes_an_image_path_ocr_engine_and_llm_client_and_returns_a_parsed_receipt_dict():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.return_value = 'raw ocr text'
-    llm_client = MagicMock()
-    llm_client.generate.side_effect = ['{"store_name": "SuperMart"}', '{"store_name": "SuperMart", "errors": ""}']
-
-    result = process_receipt('receipt.jpg', ocr_engine, llm_client)
-
-    assert result == ParsedReceipt(
-        ocr_text='raw ocr text',
-        receipt_data={'store_name': 'SuperMart', 'errors': ''},
+    result = asyncio.run(
+        analyze_receipt(
+            img_path,
+            runner=runner,
+            known_shops=[ShopHint(name="Aldi", address="100 Main St")],
+            enhance=True,
+            enhanced_output_path=tmp_path / "enhanced.png",
+        )
     )
 
-
-def test_process_receipt_takes_an_image_path_and_calls_extract_text_with_it():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.return_value = 'raw ocr text'
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{}'
-
-    process_receipt('receipt.jpg', ocr_engine, llm_client)
-
-    ocr_engine.extract_text.assert_called_once_with('receipt.jpg')
+    assert result.receipt_data.store_name == "Aldi"
+    assert len(result.receipt_data.items) == 1
+    assert result.receipt_data.items[0].item == "Whole Milk"
+    assert result.enhanced_image_path == tmp_path / "enhanced.png"
+    assert result.enhanced_image_path.exists()
 
 
-def test_process_receipt_takes_ocr_and_llm_mocks_and_calls_generate_twice_for_parse_then_revise():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.return_value = 'raw ocr text'
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{}'
+def test_analyze_receipt_sync_returns_validated_result(tmp_path):
+    img_path = tmp_path / "receipt.png"
+    _write_test_receipt(img_path)
+    payload = {"store_name": "Target", "items": [], "errors": ""}
+    runner = AsyncAgentRunner(adapter=ScriptedReceiptAdapter(payload), max_concurrency=1)
 
-    process_receipt('receipt.jpg', ocr_engine, llm_client)
+    result = analyze_receipt_sync(img_path, runner=runner)
 
-    assert llm_client.generate.call_count == 2
-
-
-def test_process_receipt_takes_an_ocr_engine_that_detects_no_text_and_returns_a_no_text_error_without_calling_the_llm():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.side_effect = NoTextDetectedError('No text detected in image')
-    llm_client = MagicMock()
-
-    result = process_receipt('receipt.jpg', ocr_engine, llm_client)
-
-    assert result == ParsedReceipt(ocr_text='', receipt_data={'items': [], 'errors': 'No text detected in image'})
-    llm_client.generate.assert_not_called()
+    assert result.receipt_data.store_name == "Target"
 
 
-def test_parse_receipt_json_with_one_retry_takes_well_formed_json_and_returns_it_without_calling_the_llm():
-    llm_client = MagicMock()
+def test_analyze_receipt_batch_processes_multiple_images(tmp_path):
+    img1 = tmp_path / "r1.png"
+    img2 = tmp_path / "r2.png"
+    _write_test_receipt(img1)
+    _write_test_receipt(img2)
 
-    result = parse_receipt_json_with_one_retry('ocr text', '{"a": 1}', llm_client)
+    payload = {"store_name": "Costco", "items": [], "errors": ""}
+    runner = AsyncAgentRunner(adapter=ScriptedReceiptAdapter(payload), max_concurrency=2)
 
-    assert result == {'a': 1}
-    llm_client.generate.assert_not_called()
+    results = asyncio.run(analyze_receipt_batch([img1, img2], runner=runner))
 
-
-def test_parse_receipt_json_with_one_retry_takes_malformed_json_and_retries_with_the_error_ocr_text_and_malformed_json():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{"a": 1}'
-
-    result = parse_receipt_json_with_one_retry('original ocr text', '{"a": 1', llm_client)
-
-    assert result == {'a': 1}
-    retry_prompt = llm_client.generate.call_args[0][0]
-    assert 'original ocr text' in retry_prompt
-    assert '{"a": 1' in retry_prompt
-    assert 'Expecting' in retry_prompt
+    assert len(results) == 2
+    assert all(r.receipt_data.store_name == "Costco" for r in results)
 
 
-def test_parse_receipt_json_with_one_retry_takes_json_still_malformed_after_the_retry_and_raises():
-    llm_client = MagicMock()
-    llm_client.generate.return_value = '{"a": 1'
-
-    with pytest.raises(json.JSONDecodeError):
-        parse_receipt_json_with_one_retry('ocr text', '{"a": 1', llm_client)
-
-
-def test_process_receipt_takes_malformed_revised_json_and_retries_once_to_get_a_valid_receipt():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.return_value = 'raw ocr text'
-    llm_client = MagicMock()
-    llm_client.generate.side_effect = [
-        '{"store_name": "SuperMart"}',
-        '{"store_name": "SuperMart"',
-        '{"store_name": "SuperMart"}',
-    ]
-
-    result = process_receipt('receipt.jpg', ocr_engine, llm_client)
-
-    assert result == ParsedReceipt(ocr_text='raw ocr text', receipt_data={'store_name': 'SuperMart'})
-    assert llm_client.generate.call_count == 3
-
-
-def test_process_receipt_takes_revised_json_still_malformed_after_the_retry_and_raises():
-    ocr_engine = MagicMock()
-    ocr_engine.extract_text.return_value = 'raw ocr text'
-    llm_client = MagicMock()
-    llm_client.generate.side_effect = [
-        '{"store_name": "SuperMart"}',
-        '{"store_name": "SuperMart"',
-        '{"store_name": "SuperMart"',
-    ]
-
-    with pytest.raises(json.JSONDecodeError):
-        process_receipt('receipt.jpg', ocr_engine, llm_client)
-
-    assert llm_client.generate.call_count == 3
+def test_analyze_receipt_raises_when_image_does_not_exist(tmp_path):
+    runner = AsyncAgentRunner(adapter=ScriptedReceiptAdapter({}), max_concurrency=1)
+    with pytest.raises(FileNotFoundError):
+        asyncio.run(analyze_receipt(tmp_path / "missing.png", runner=runner))
