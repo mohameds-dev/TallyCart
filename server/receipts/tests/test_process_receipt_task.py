@@ -1,42 +1,47 @@
-from django.test import TestCase
-from ..tasks import process_receipt_task
-from ..models import ReceiptScan
 from unittest.mock import patch
-from logic.receipt_parsing.pipeline import ParsedReceipt
 
-PATCH_PROCESS_RECEIPT = 'receipts.tasks.process_receipt'
+from django.test import TestCase
+
+from logic.receipt_parsing.pipeline import ReceiptAnalysisResult
+from logic.receipt_parsing.schema import ReceiptDataSchema
+from products.models import PriceSnapshot
+from receipts.models import ReceiptScan
+from receipts.tasks import process_receipt_scan
+
+PATCH_ANALYZE = "receipts.tasks.analyze_receipt_sync"
 
 
-class ProcessReceiptTaskTests(TestCase):
+class ProcessReceiptScanTests(TestCase):
     def setUp(self):
-        self.scan = ReceiptScan.objects.create(image='test_image.jpg')
+        self.scan = ReceiptScan.objects.create(image="test_image.jpg")
+        self.sample_schema = ReceiptDataSchema.model_validate({
+            "store_name": "SuperMart",
+            "store_address": "123 Main St",
+            "receipt_datetime": "2025-03-01 09:00",
+            "items": [
+                {"item": "Oat Milk", "quantity": 1, "unit": "ea", "unit_price": 4.50, "price": 4.50}
+            ],
+            "errors": "",
+        })
 
-    def test_sets_status_to_completed(self):
-        with patch(PATCH_PROCESS_RECEIPT, return_value=ParsedReceipt(ocr_text='ocr text', receipt_data={})):
-            process_receipt_task(self.scan.pk)
+    def test_sets_status_completed_stores_receipt_data_and_ingests_prices(self):
+        fake_result = ReceiptAnalysisResult(
+            receipt_data=self.sample_schema,
+            raw_output="{}",
+        )
+        with patch(PATCH_ANALYZE, return_value=fake_result) as mock_analyze:
+            process_receipt_scan(self.scan.pk)
+
         self.scan.refresh_from_db()
-        self.assertEqual(self.scan.status, 'completed')
+        self.assertEqual(self.scan.status, "completed")
+        self.assertEqual(self.scan.receipt_data["store_name"], "SuperMart")
+        self.assertEqual(mock_analyze.call_args[0][0], self.scan.image.path)
+        self.assertEqual(PriceSnapshot.objects.count(), 1)
 
-    def test_calls_process_receipt_with_the_scan_image_path(self):
-        with patch(PATCH_PROCESS_RECEIPT, return_value=ParsedReceipt(ocr_text='ocr text', receipt_data={})) as mock_process:
-            process_receipt_task(self.scan.pk)
-        self.assertEqual(mock_process.call_args[0][0], self.scan.image.path)
+    def test_sets_status_to_failed_and_reraises_when_analysis_fails(self):
+        with patch(PATCH_ANALYZE, side_effect=RuntimeError("CLI failed")):
+            with self.assertRaises(RuntimeError):
+                process_receipt_scan(self.scan.pk)
 
-    def test_sets_ocr_text_from_result(self):
-        with patch(PATCH_PROCESS_RECEIPT, return_value=ParsedReceipt(ocr_text='Mocked OCR text', receipt_data={})):
-            process_receipt_task(self.scan.pk)
         self.scan.refresh_from_db()
-        self.assertEqual(self.scan.ocr_text, 'Mocked OCR text')
-
-    def test_sets_receipt_data_from_result(self):
-        with patch(PATCH_PROCESS_RECEIPT, return_value=ParsedReceipt(ocr_text='ocr', receipt_data={'store_name': 'SuperMart'})):
-            process_receipt_task(self.scan.pk)
-        self.scan.refresh_from_db()
-        self.assertEqual(self.scan.receipt_data, {'store_name': 'SuperMart'})
-
-    def test_sets_status_to_failed_and_reraises_when_process_receipt_raises(self):
-        with patch(PATCH_PROCESS_RECEIPT, side_effect=Exception('Mocked exception')):
-            with self.assertRaises(Exception):
-                process_receipt_task(self.scan.pk)
-        self.scan.refresh_from_db()
-        self.assertEqual(self.scan.status, 'failed')
+        self.assertEqual(self.scan.status, "failed")

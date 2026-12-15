@@ -1,9 +1,11 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
 from rest_framework import status
-from .serializers import ReceiptScanSerializer
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
 from .models import ReceiptScan
-from .tasks import process_receipt_task
+from .serializers import ReceiptScanSerializer
+from .tasks import process_receipt_scan
+
 
 class ReceiptScanView(APIView):
     def get(self, request, *args, **kwargs):
@@ -17,11 +19,12 @@ class ReceiptScanView(APIView):
         except ReceiptScan.DoesNotExist:
             return Response({'error': 'Receipt scan not found'}, status=status.HTTP_404_NOT_FOUND)
 
+
 class ReceiptScanProcessView(APIView):
     def post(self, request, *args, **kwargs):
         image = request.data.get('image')
         if not image:
             return Response({'error': 'Image is required'}, status=status.HTTP_400_BAD_REQUEST)
         scan = ReceiptScan.objects.create(image=image)
-        process_receipt_task.delay(scan.pk)
+        process_receipt_scan(scan.pk)
         return Response({'id': scan.pk}, status=status.HTTP_201_CREATED)

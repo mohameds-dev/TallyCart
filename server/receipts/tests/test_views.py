@@ -28,9 +28,9 @@ class ReceiptScanViewsTests(TestCase):
                 content_type='image/jpeg'
             )
         }
-        self._task_patch = patch('receipts.tasks.process_receipt_task.delay')
-        self._mock_delay = self._task_patch.start()
-        self._mock_delay.reset_mock()
+        self._task_patch = patch('receipts.views.process_receipt_scan')
+        self._mock_process = self._task_patch.start()
+        self._mock_process.reset_mock()
 
     def tearDown(self):
         self._task_patch.stop()
@@ -67,6 +67,6 @@ class ReceiptScanViewsTests(TestCase):
         response = self.client.post(self.receipt_scan_request_url, self.receipt_scan_requestdata)
         self.assertEqual(ReceiptScan.objects.get(id=response.data['id']).status, 'pending')
 
-    def test_receipt_scan_request_post_calls_the_process_receipt_task(self):
+    def test_receipt_scan_request_post_calls_process_receipt_scan(self):
         self.client.post(self.receipt_scan_request_url, self.receipt_scan_requestdata)
-        self._mock_delay.assert_called_once()
+        self._mock_process.assert_called_once()
