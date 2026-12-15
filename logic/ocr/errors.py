@@ -1,2 +1,0 @@
-class NoTextDetectedError(Exception):
-    pass

@@ -1,6 +1,5 @@
 .venv
 data
-# script for some local machine setup
 link_venv_to_ssd.sh
 __pycache__/
 .env
@@ -18,23 +17,20 @@ htmlcov/
 .coverage.*
 coverage.xml
 
-# images and temporary json outputs
+# Test / tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Images and temporary JSON outputs
 server/media/uploaded_receipt_images/*
 out.json
 scripts/fixtures/receipt_photos
 scripts/fixtures/debug_output
-ground_truth_ai_generated_backup/
-
-# ganglia / code graph generated data
-.gng/
-
-# AI/agent tooling — machine-local only, not shared config
-.mcp.json
-.claude/settings.local.json*
 scripts/fixtures/ground_truth
 scripts/fixtures/receipt_json
 scripts/fixtures/logs
-logic/llm/.gemini_quota_state.json
+ground_truth_ai_generated_backup/
 
-# notes
+# Notes
 *notes.md
